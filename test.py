@@ -1,4 +1,4 @@
-from ss14tts import model, speakers, add_echo, add_radio_effect, add_robot
+from ss14tts import model, cis_model, speakers, cis_speakers, add_echo, add_radio_effect, add_robot
 import io
 import soundfile as sf
 
@@ -10,3 +10,7 @@ buffer_.seek(0)
 buffer_ = add_echo(buffer_, output_format="ogg")
 buffer_ = add_radio_effect(buffer_, 24000, format="ogg")
 buffer_ = add_robot(buffer_, 24000, format="ogg")
+
+cis_audio = cis_model.apply_tts(text=example_text, speaker=cis_speakers[0], sample_rate=24000, put_accent=False, put_yo=False)
+cis_buffer = io.BytesIO()
+sf.write(cis_buffer, cis_audio, 24000, format="ogg", subtype="VORBIS")

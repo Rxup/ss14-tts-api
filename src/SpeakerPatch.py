@@ -42,7 +42,7 @@ def SpeakerPatchInit(model,example_text):
         #    model.apply_tts(text=example_text, speaker="random", sample_rate=24000, put_accent=False, put_yo=False)
         #    model.save_random_voice(dynVoices+"/"+value+".pt")
 
-def GetAllSpeakers(speakers):
+def GetAllSpeakers(speakers, extra_speakers=None):
     voices = set()
 
     # 1. Кастомные .pt файлы
@@ -54,12 +54,17 @@ def GetAllSpeakers(speakers):
     for pt in speakers:
         if pt != 'random':
             voices.add(pt)
+    if extra_speakers:
+        for pt in extra_speakers:
+            voices.add(pt)
     return sorted(list(voices))
 
-def SpeakerPatch(speaker,speakers):
+def SpeakerPatch(speaker, speakers, cis_speakers=None):
     voiceFile = dynVoices+"/"+speaker+".pt"
     if os.path.exists(voiceFile):
         return "random", voiceFile
+    if cis_speakers and speaker in cis_speakers:
+        return speaker, None
     if speaker not in speakers:
         if speaker in speakers_not_avaible['Male']:
             if speakers_rnd[speaker] == 1:

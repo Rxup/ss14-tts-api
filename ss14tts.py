@@ -40,6 +40,15 @@ example_text = "В недрах тундры выдры в г+етрах т+ыр
 
 model.to(device)  # gpu or cpu
 
+cis_file = 'model_cis.pt'
+if not os.path.isfile(cis_file):
+    print("Start download silero cis models")
+    torch.hub.download_url_to_file('https://models.silero.ai/models/tts/ru/v5_cis_base.pt',
+                                   cis_file)
+
+cis_model = torch.package.PackageImporter(cis_file).load_pickle("tts_models", "model")
+cis_model.to(device)
+
 from flask import Flask, request, jsonify, abort, send_file, send_from_directory
 
 app = Flask(__name__, static_folder='www')
@@ -53,6 +62,7 @@ app = Flask(__name__, static_folder='www')
 
 # доступные спикера
 speakers = model.speakers # ['aidar', 'baya', 'kseniya', 'xenia', 'eugene', 'random']
+cis_speakers = sorted([speaker for speaker in cis_model.speakers if speaker.startswith('ru_')])
 
 SpeakerPatchInit(model,example_text)
 
@@ -66,7 +76,7 @@ def static_files(path):
 
 @app.route('/voices')
 def api_voices():
-    voices = GetAllSpeakers(speakers)
+    voices = GetAllSpeakers(speakers, cis_speakers)
     return jsonify(voices)
 
 # Docker HealthCheck
@@ -102,24 +112,21 @@ def doTTS():
     if 'format' not in req:
         req['format'] = 'ogg'
 
-    speaker, voiceFile = SpeakerPatch(speaker,speakers)
+    speaker, voiceFile = SpeakerPatch(speaker, speakers, cis_speakers)
+    tts_model = cis_model if speaker in cis_speakers else model
+    tts_kwargs = {
+        'speaker': speaker,
+        'sample_rate': req['sample_rate'],
+        'put_accent': req['put_accent'],
+        'put_yo': req['put_yo'],
+    }
+    if tts_model is model:
+        tts_kwargs['voice_path'] = voiceFile
 
     if 'ssml' in req and req['ssml']:
-        audio = model.apply_tts(ssml_text=patch_ssml(req['text']),
-            speaker=speaker,
-            sample_rate=req['sample_rate'],
-            put_accent=req['put_accent'],
-            put_yo=req['put_yo'],
-            voice_path=voiceFile
-        )
+        audio = tts_model.apply_tts(ssml_text=patch_ssml(req['text']), **tts_kwargs)
     else:
-        audio = model.apply_tts(text=patch_text(req['text']),
-            speaker=speaker,
-            sample_rate=req['sample_rate'],
-            put_accent=req['put_accent'],
-            put_yo=req['put_yo'],
-            voice_path=voiceFile
-        )
+        audio = tts_model.apply_tts(text=patch_text(req['text']), **tts_kwargs)
     # Saving to bytes buffer
     with io.BytesIO() as buffer_:
         if req["format"] == "ogg":
@@ -164,5 +171,5 @@ def patch_text(text_content):
     return text
 
 if __name__ == '__main__':
-    WarmUp(model,speakers)
+    WarmUp(model, speakers, cis_model, cis_speakers)
     app.run(host= '0.0.0.0',debug=False,port=int(os.environ.get("PORT","5000")))
