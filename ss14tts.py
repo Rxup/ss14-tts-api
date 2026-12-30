@@ -126,11 +126,12 @@ def doTTS():
         text, accented = patch_ssml(req['text'])
     else:
         text, accented = patch_text(req['text'])
-    # ruaccent уже восстановил ё. Повторный put_yo у Silero превращает "м+ед" в "мёд".
+    # ruaccent уже поставил ударения и ё. Новая Silero при put_accent=True
+    # перечитывает текст и стирает разметку: "м+ед" снова звучит как "мёд".
     tts_kwargs = {
         'speaker': speaker,
         'sample_rate': req['sample_rate'],
-        'put_accent': req['put_accent'],
+        'put_accent': False if accented else req['put_accent'],
         'put_yo': False if accented else req['put_yo'],
     }
     if tts_model is model:
