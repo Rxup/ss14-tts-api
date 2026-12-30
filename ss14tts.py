@@ -5,6 +5,7 @@ from ruaccent import RUAccent
 from src.SpeakerPatch import SpeakerPatch,SpeakerPatchInit,GetAllSpeakers
 from src.WarmUp import WarmUp
 from src.SoundEffects import add_echo, add_radio_effect, add_robot
+from src.Normalize import normalize_loudness
 from src.Ss14Ngrams import SS14_CUSTOM_DICT, SS14_CUSTOM_NGRAMS
 
 import torch
@@ -141,6 +142,7 @@ def doTTS():
         audio = tts_model.apply_tts(ssml_text=text, **tts_kwargs)
     else:
         audio = tts_model.apply_tts(text=text, **tts_kwargs)
+    audio = normalize_loudness(audio)
     # Saving to bytes buffer
     with io.BytesIO() as buffer_:
         if req["format"] == "ogg":
