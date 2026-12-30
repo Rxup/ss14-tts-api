@@ -5,6 +5,7 @@ from ruaccent import RUAccent
 from src.SpeakerPatch import SpeakerPatch,SpeakerPatchInit,GetAllSpeakers
 from src.WarmUp import WarmUp
 from src.SoundEffects import add_echo, add_radio_effect, add_robot
+from src.Ss14Ngrams import SS14_CUSTOM_DICT, SS14_CUSTOM_NGRAMS
 
 import torch
 
@@ -21,6 +22,8 @@ accent.load(
     model=os.environ.get("RUACCENT_MODEL", "small"),
     threads=int(os.environ.get("threads", "6")),
     workdir=os.getcwd(),
+    custom_dict=SS14_CUSTOM_DICT,
+    custom_ngrams=SS14_CUSTOM_NGRAMS,
 )
 
 #print(torchaudio.list_audio_backends())
