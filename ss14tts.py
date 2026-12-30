@@ -17,11 +17,12 @@ bin_directory = os.path.join(current_directory, 'bin')
 os.environ['PATH'] = f"{bin_directory}:{os.environ['PATH']}"
 sys.path.append(bin_directory)
 
+_RUACCENT_LOCAL = os.path.join(os.getcwd(), "ruaccent--accentuator-v2", "main")
 accent = RUAccent()
 accent.load(
     model=os.environ.get("RUACCENT_MODEL", "small"),
     threads=int(os.environ.get("threads", "6")),
-    workdir=os.getcwd(),
+    workdir=_RUACCENT_LOCAL if os.path.isdir(os.path.join(_RUACCENT_LOCAL, "homograph_small")) else os.getcwd(),
     custom_dict=SS14_CUSTOM_DICT,
     custom_ngrams=SS14_CUSTOM_NGRAMS,
 )
