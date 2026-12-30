@@ -1,4 +1,4 @@
-import base64, os, io, sys
+import base64, os, io, re, sys
 
 from ruaccent import RUAccent
 
@@ -121,19 +121,24 @@ def doTTS():
 
     speaker, voiceFile = SpeakerPatch(speaker, speakers, cis_speakers)
     tts_model = cis_model if speaker in cis_speakers else model
+    if 'ssml' in req and req['ssml']:
+        text, accented = patch_ssml(req['text'])
+    else:
+        text, accented = patch_text(req['text'])
+    # ruaccent уже восстановил ё. Повторный put_yo у Silero превращает "м+ед" в "мёд".
     tts_kwargs = {
         'speaker': speaker,
         'sample_rate': req['sample_rate'],
         'put_accent': req['put_accent'],
-        'put_yo': req['put_yo'],
+        'put_yo': False if accented else req['put_yo'],
     }
     if tts_model is model:
         tts_kwargs['voice_path'] = voiceFile
 
     if 'ssml' in req and req['ssml']:
-        audio = tts_model.apply_tts(ssml_text=patch_ssml(req['text']), **tts_kwargs)
+        audio = tts_model.apply_tts(ssml_text=text, **tts_kwargs)
     else:
-        audio = tts_model.apply_tts(text=patch_text(req['text']), **tts_kwargs)
+        audio = tts_model.apply_tts(text=text, **tts_kwargs)
     # Saving to bytes buffer
     with io.BytesIO() as buffer_:
         if req["format"] == "ogg":
@@ -156,19 +161,25 @@ def doTTS():
 
         return jsonify({'results': [{'audio': base64.b64encode(buffer_.getvalue()).decode()}]})
 
+# Silero отводит однобуквенному слову одно окно 12.5 мс. У "в" этого мало:
+# перед согласной предлог пропадает. Пауза и prosody длительность не увеличивают,
+# а "вв" модель уже тянет как обычный короткий слог.
+_STANDALONE_V = re.compile(r"(?<![А-Яа-яЁё])([Вв])(?![А-Яа-яЁё])")
+
+def _lengthen_standalone_v(text):
+    return _STANDALONE_V.sub(lambda match: match.group(1) + "в", text)
+
 def patch_ssml(ssml_content):
     try:
-        return accent.process_all(ssml_content, skip_regex=r"<[^>]+>")
+        return _lengthen_standalone_v(accent.process_all(ssml_content, skip_regex=r"<[^>]+>")), True
     except:
-        return ssml_content  # Если не удалось поставить ударение, возвращаем исходный текст
+        return ssml_content, False  # Если не удалось поставить ударение, возвращаем исходный текст
 
 def patch_text(text_content):
-    text = ""
     try:
-        text = accent.process_all(text_content)
+        return _lengthen_standalone_v(accent.process_all(text_content)), True
     except:
-        text = text_content  # Если не удалось поставить ударение, возвращаем исходный текст
-    return text
+        return text_content, False  # Если не удалось поставить ударение, возвращаем исходный текст
 
 if __name__ == '__main__':
     WarmUp(model, speakers, cis_model, cis_speakers)
