@@ -1,7 +1,6 @@
 import base64, os, io, sys
 
-import re
-from stressrnn import StressRNN
+from ruaccent import RUAccent
 
 from src.SpeakerPatch import SpeakerPatch,SpeakerPatchInit,GetAllSpeakers
 from src.WarmUp import WarmUp
@@ -17,7 +16,12 @@ bin_directory = os.path.join(current_directory, 'bin')
 os.environ['PATH'] = f"{bin_directory}:{os.environ['PATH']}"
 sys.path.append(bin_directory)
 
-accent = StressRNN()
+accent = RUAccent()
+accent.load(
+    model=os.environ.get("RUACCENT_MODEL", "small"),
+    threads=int(os.environ.get("threads", "6")),
+    workdir=os.getcwd(),
+)
 
 #print(torchaudio.list_audio_backends())
 
@@ -150,22 +154,15 @@ def doTTS():
         return jsonify({'results': [{'audio': base64.b64encode(buffer_.getvalue()).decode()}]})
 
 def patch_ssml(ssml_content):
-    def add_accents(match):
-        text = match.group(1)
-        try:
-            accented_text = accent.put_stress(text)
-        except:
-            accented_text = text  # Если не удалось поставить ударение, возвращаем исходный текст
-        return f">{accented_text}<"
-
-    # Заменяем текст внутри тегов
-    patched_ssml = re.sub(r'>([^<>]+)<', add_accents, ssml_content)
-    return patched_ssml
+    try:
+        return accent.process_all(ssml_content, skip_regex=r"<[^>]+>")
+    except:
+        return ssml_content  # Если не удалось поставить ударение, возвращаем исходный текст
 
 def patch_text(text_content):
     text = ""
     try:
-        text = accent.put_stress(text_content)
+        text = accent.process_all(text_content)
     except:
         text = text_content  # Если не удалось поставить ударение, возвращаем исходный текст
     return text

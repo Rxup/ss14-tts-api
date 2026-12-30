@@ -32,6 +32,8 @@ pip3 install -r ./requirements.txt --extra-index-url https://download.pytorch.or
 python ss14tts.py
 ```
 
+Ударения ставит [ruaccent](https://github.com/Den4ikAI/ruaccent). При первом запуске без Docker веса (~145 МБ) скачаются в ту же папку, где лежат `model.pt` и `model_cis.pt`.
+
 ### Прочие
 
 конфиг:
